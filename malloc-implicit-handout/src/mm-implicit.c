@@ -94,17 +94,35 @@ bool mm_init(void) {
  * mm_malloc - Allocates a block with the given size
  */
 void *mm_malloc(size_t size) {
+    block_t *curr = mm_heap_first;
+    while (mm_heap_last != NULL && curr <= mm_heap_last) 
+    {
+        block_t *next = (void *) curr + get_size(curr);
+        if(next <= mm_heap_last && !is_allocated(curr) && !is_allocated(next))
+        {
+            size_t total = get_size(curr) + get_size(next);
+            set_header(curr, total, false);
+            continue;
+        }
+            curr = (void *) curr + get_size(curr);
+    }
     // The block must have enough space for a header and be 16-byte aligned
     size = round_up(sizeof(block_t) + size, ALIGNMENT);
 
     // If there is a large enough free block, use it
     block_t *block = find_fit(size);
     if (block != NULL) {
-        if((get_size(block) - sizeof(block_t)) > size)
+        size_t excess = get_size(block) - size;
+        if(excess >= sizeof(block_t) + ALIGNMENT)
         {
+            set_header(block, size, true);
 
-        } 
-        set_header(block, get_size(block), true);
+            block_t *splitBlock = (void *) block + get_size(block);
+            set_header(splitBlock, excess, false);
+        }  else {
+            set_header(block, get_size(block), true);
+        }
+        
         return block->payload;
     }
 
@@ -157,7 +175,7 @@ void *mm_realloc(void *old_ptr, size_t size)
 
     void * new_ptr = mm_malloc(size);
     block_t *old_block = block_from_payload(old_ptr);
-    size_t newSize = get_size(old_block) - sizeof(block_t);
+    size_t newSize = get_size(old_block);
 
     if(size < newSize) newSize = size;
 
