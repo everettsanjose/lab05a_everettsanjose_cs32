@@ -76,12 +76,19 @@ static void set_footer(block_t *block)
 
 static block_t *get_prev_block(block_t *block)
 {
-    if (block == mm_heap_first) return NULL;
+   /* if (block == mm_heap_first) return NULL;
     size_t prev_footer = *((size_t *)((char *)block - sizeof(size_t)));
     size_t prev_size = prev_footer & ~1;
+    return (block_t *)((char *)block - prev_size);*/
+    if (block == mm_heap_first)
+        return NULL;
+
+    size_t prev_footer = *((size_t *)((char *)block - sizeof(size_t)));
+    size_t prev_size = prev_footer & ~1;
+
     return (block_t *)((char *)block - prev_size);
-    
 }
+    
 /** Set's a block's header with the given size and allocation state */
 static void set_header(block_t *block, size_t size, bool is_allocated) {
     block->header = size | is_allocated;
@@ -139,7 +146,7 @@ bool mm_init(void) {
  */
 void *mm_malloc(size_t size) {
     // The block must have enough space for a header and be 16-byte aligned
-  /* size = round_up(size + 2 * sizeof(size_t), ALIGNMENT);
+   size = round_up(size + 2 * sizeof(size_t), ALIGNMENT);
 
     if (size < MIN_BLOCK_SIZE)
     {
@@ -178,50 +185,6 @@ void *mm_malloc(size_t size) {
 
     // Initialize the block with the allocated size
     set_header(block, size, true);
-    return block->payload;*/
-        size_t asize = round_up(size + 2 * sizeof(size_t), ALIGNMENT);
-
-    if (asize < MIN_BLOCK_SIZE)
-        asize = MIN_BLOCK_SIZE;
-
-    block_t *block = find_fit(asize);
-
-    if (block) {
-
-        list_remove(block);
-
-        size_t csize = get_size(block);
-        size_t excess = csize - asize;
-
-        if (excess >= MIN_BLOCK_SIZE) {
-
-            // allocated block (FINAL)
-            set_header(block, asize, true);
-
-            // split block (FINAL)
-            block_t *split = (block_t *)((char *)block + asize);
-            set_header(split, excess, false);
-            list_add(split);
-
-        } else {
-
-            set_header(block, csize, true);
-        }
-
-        return block->payload;
-    }
-
-    block = mem_sbrk(asize);
-    if (block == (void *)-1)
-        return NULL;
-
-    if (!mm_heap_first)
-        mm_heap_first = block;
-
-    mm_heap_last = block;
-
-    set_header(block, asize, true);
-
     return block->payload;
 }
 
@@ -230,16 +193,18 @@ void *mm_malloc(size_t size) {
  */
 void mm_free(void *ptr) {
     // mm_free(NULL) does nothing
-   /* if (ptr == NULL) {
+    if (ptr == NULL) {
         return;
     }
 
     // Mark the block as unallocate
     block_t *block = block_from_payload(ptr);
     size_t size = get_size(block);
-    set_header(block, size, false);
-    block_t *next = (block_t *)((char *)block + size);
-    block_t *prev = get_prev_block(block);
+
+    block_t *next = NULL;
+    block_t *prev = NULL;
+    if((char *)block + size <= (char *)mm_heap_last) next = (block_t *)((char *)block + size);
+    if(block != mm_heap_first) prev = get_prev_block(block);
     if(next && !is_allocated(next))
     {
         list_remove(next);
@@ -252,33 +217,8 @@ void mm_free(void *ptr) {
         block = prev;
     }
     set_header(block, size, false);
-    list_add(block);*/
- if (!ptr) return;
-
-    block_t *block = block_from_payload(ptr);
-    size_t size = get_size(block);
-
-    block_t *next = NULL;
-    block_t *prev = NULL;
-
-    if (block != mm_heap_last)
-        next = (block_t *)((char *)block + size);
-
-    if (block != mm_heap_first)
-        prev = get_prev_block(block);
-
-    if (next && !is_allocated(next)) {
-        list_remove(next);
-        size += get_size(next);
-    }
-
-    if (prev && !is_allocated(prev)) {
-        list_remove(prev);
-        size += get_size(prev);
-        block = prev;
-    }
-    set_header(block, size, false);
     list_add(block);
+
 }
 
 /**
