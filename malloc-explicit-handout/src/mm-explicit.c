@@ -75,13 +75,8 @@ static void set_footer(block_t *block)
 }
 
 static block_t *get_prev_block(block_t *block)
-{
-   /* if (block == mm_heap_first) return NULL;
-    size_t prev_footer = *((size_t *)((char *)block - sizeof(size_t)));
-    size_t prev_size = prev_footer & ~1;
-    return (block_t *)((char *)block - prev_size);*/
-    if (block == mm_heap_first)
-        return NULL;
+{   
+    if (block == mm_heap_first) return NULL;
 
     size_t prev_footer = *((size_t *)((char *)block - sizeof(size_t)));
     size_t prev_size = prev_footer & ~1;
